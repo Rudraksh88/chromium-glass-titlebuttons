@@ -7,6 +7,7 @@ macOS glass traffic lights for Chromium browsers (Brave, Chrome, Helium) on KDE 
 | Before: KDE's generated buttons, identical in every state | ![before](docs/brave-before.png) |
 | After, focused: idle, hover close, hover maximize, press maximize | ![focused](docs/brave-focused.png) |
 | After, unfocused: idle, hover, press | ![unfocused](docs/brave-unfocused.png) |
+| Helium spacing: before (12px after the group), after (16px), minimize hover | ![helium](docs/helium-spacing.png) |
 
 `docs/contact-sheet.png` has all 36 states rendered through GTK3. Rows are restored/maximized × focused/unfocused. Columns are idle, hover and pressed for each button.
 
@@ -19,6 +20,8 @@ macOS glass traffic lights for Chromium browsers (Brave, Chrome, Helium) on KDE 
 - **Specificity.** KDE's rules come after the import in the same provider. Every selector therefore carries `headerbar.titlebar`, to match the class count of KDE's `.maximized .titlebar button.titlebutton.maximize`, plus extra elements to win the tie.
 - **The glyph is a background layer.** Chromium's GTK3 path draws only the button's background and frame, then the theme icon tinted with the `image` node's `color`. The icon is hidden with `color: transparent`. The glyph is stacked over the dot as a second `background-image`. GTK3 layers can't carry their own opacity, so the 0.6 glyph opacity is baked into the SVGs.
 - **`background-size: contain`.** Chromium shrinks the buttons when the tab strip is short. Its own `contain` fallback is applied at priority 800, so this file sets `contain` itself.
+- **Every image is `-gtk-scaled(1x, 2x)`.** GTK3 rasterizes a `url()` image once, at the SVG's intrinsic size, and caches its scaled copy keyed by **logical** size only. With one shared image, a paint at 1× (a Wayland window painting before it learns the output scale) left a 16px copy that later 2× renders reused. The result was blocky buttons until a resize changed the button size; Helium hit this most often. With `-gtk-scaled`, each scale has its own image instance and cache, and each SVG is rasterized at exact size (16px in `1x/`, 32px in `2x/`). `harness.sh sheet out.png 2 1` reproduces the old failure by pre-warming at 1×: it must equal a cold 2× render.
+- **The gap after the group comes from button width, not margin.** Chromium turns the last button's `margin-right` into exclusion padding, but the tab strip and Helium's toolbar raise that padding to their own minimum, so a small margin does nothing. Every layout does start after the union of the button bounds. So the minimize button gets a transparent `padding-right`, with its dot pinned by `background-position: left center`.
 
 Chromium renders one image per state and crossfades idle to hover over about 150ms. It knows nothing about the button group, so a glyph shows on the hovered button only, not on all three like in the decoration. The CSS is GTK3 only; Brave and Chrome use GTK3 unless started with `--gtk-version=4`.
 
@@ -27,9 +30,10 @@ Chromium renders one image per state and crossfades idle to hover over about 150
 ```
 gtk-3.0/glass-titlebuttons.css        -> ~/.config/gtk-3.0/
 gtk-3.0/glass-titlebuttons/           -> ~/.config/gtk-3.0/glass-titlebuttons/
-    {red,yellow,green,inactive}-{idle,hover,pressed}.svg   glass dots
-    glyph-{close,maximize,restore,minimize}-{dark,light}.svg
-    build.py                          regenerates the SVGs
+    1x/, 2x/                          same artwork rasterized at 16px / 32px:
+      {red,yellow,green,inactive}-{idle,hover,pressed}.svg   glass dots
+      glyph-{close,maximize,restore,minimize}-{dark,light}.svg
+    build.py                          regenerates 1x/ and 2x/
     inject.sh                         adds/removes the @import
 systemd/glass-titlebuttons.{path,service}  -> ~/.config/systemd/user/
 test/                                 Xvfb harness, GTK3 renderer
@@ -47,7 +51,11 @@ Restart the browser after either one. GTK3 doesn't reload CSS while it runs.
 
 ## Tuning
 
-- **Geometry** lives in `glass-titlebuttons.css`: dot/button size (16px), gap (`margin-right: 3px`, plus the 6px Chromium adds between buttons, giving a 9px gap), and window edge to first dot (`margin-left` on `.close`: 15px restored, 12px maximized). The edge margin assumes the button layout is `close,maximize,minimize:` (`gtk-decoration-layout`).
+- **Geometry** lives in the "Spacing" block of `glass-titlebuttons.css`. All values assume the button layout `close,maximize,minimize:` (`gtk-decoration-layout`).
+  - Dot/button size: 16px.
+  - Gap between dots: `margin-right: 3px` plus the 6px Chromium adds, giving 9px.
+  - Window edge to first dot: `.close` `margin-left` 13px (10px maximized), plus Breeze's ~6px headerbar padding. That gives 19px (16px maximized), as in Ghostty.
+  - Last dot to the toolbar/tabs: `.minimize` `padding-right: 4px` on top of what the browser adds. Measured at 16px in Helium (vertical tabs) and 23.3px to the first tab's favicon in Brave.
 - **Artwork**: `gtk-3.0/glass-titlebuttons/build.py` runs Ghostty's `~/.config/ghostty/assets/glass/glassgen.py` (the "baked" flavour, since librsvg has no plus-lighter). It runs at device radius 12 (16px dot × 1.5 scale / 2) and rebuilds the glyphs from Ghostty's `*-glyph*.svg`. Run it, then `./install.sh`.
 
 ## Testing
@@ -56,11 +64,13 @@ Nothing here touches the live session. Everything runs on Xvfb `:99`, with copie
 
 ```sh
 test/harness.sh sheet out.png       # all 36 states via GTK3, same node path as Chromium
+test/harness.sh sheet out.png 2 1   # 2x render after a 1x pre-warm (the pixelation case)
 test/harness.sh start brave         # Brave on Xvfb, fresh profile, GTK theme, 1.5x
+test/harness.sh start helium        # Helium, vertical-tabs layout
 xdotool mousemove 700 716 click 1   # dismiss Brave Origin's onboarding dialog
 test/states.sh run1                 # idle / hover / press montage
 test/harness.sh stop
 NOGLASS=1 test/harness.sh ...       # KDE's stock buttons, for comparison
 ```
 
-`harness.sh sheet` should match `docs/contact-sheet.png` pixel for pixel (`magick compare -metric AE`). There's no window manager on the test display (kwin_x11 is broken on this system), so maximize does nothing in the browser there. The maximized states are covered by `sheet`.
+`harness.sh sheet` should match `docs/contact-sheet.png` pixel for pixel, and the pre-warmed 2× sheet should match a cold 2× one (`magick compare -metric AE`). There's no window manager on the test display (kwin_x11 is broken on this system), so maximize does nothing in the browser there. The maximized states are covered by `sheet`.

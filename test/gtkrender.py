@@ -4,7 +4,12 @@ does (same CSS node path and state flags, gtk_render_background/frame), for
 every window state, into one contact sheet.
 
 rows: restored/maximized x focused/backdrop; cols: per button idle/hover/pressed
-usage: gtkrender.py OUT.png
+usage: gtkrender.py OUT.png [SCALE] [PREWARM_SCALE]
+
+PREWARM_SCALE renders the sheet once at that scale first, in the same
+process, the way a Wayland window paints at 1x before it learns the output
+scale. GTK3 caches each url() image's scaled copy by logical size only, so
+without per-scale images (-gtk-scaled) the real render reuses that copy.
 """
 import sys
 import gi
@@ -12,7 +17,8 @@ gi.require_version('Gtk', '3.0')
 from gi.repository import Gtk  # noqa: E402
 import cairo  # noqa: E402
 
-SCALE = 3
+SCALE = int(sys.argv[2]) if len(sys.argv) > 2 else 3
+PREWARM = int(sys.argv[3]) if len(sys.argv) > 3 else 0
 CELL = 24  # logical px per cell
 
 
@@ -25,7 +31,7 @@ def node(parent_path, name, classes):
     return path
 
 
-def button_context(btn, maximized, active, state):
+def button_context(btn, maximized, active, state, scale):
     win = ['background', 'csd'] + (['maximized'] if maximized else [])
     p = node(None, 'window', win)
     p = node(p, 'headerbar', ['header-bar', 'titlebar'])
@@ -33,7 +39,7 @@ def button_context(btn, maximized, active, state):
     p = node(p, 'button', ['titlebutton', btn])
     ctx = Gtk.StyleContext()
     ctx.set_path(p)
-    ctx.set_scale(SCALE)
+    ctx.set_scale(scale)
     flags = {'idle': Gtk.StateFlags.NORMAL,
              'hover': Gtk.StateFlags.PRELIGHT,
              'pressed': Gtk.StateFlags.PRELIGHT | Gtk.StateFlags.ACTIVE}[state]
@@ -43,34 +49,53 @@ def button_context(btn, maximized, active, state):
     return ctx
 
 
-def main():
-    Gtk.init([])
+def button_size(ctx):
+    """Chromium's CalculateUnscaledButtonSize: the 16px icon (its image node
+    is styled to zero extras), at least min-width/height, plus padding and
+    border."""
+    st = ctx.get_state()
+    pad, bor = ctx.get_padding(st), ctx.get_border(st)
+    w = max(16, ctx.get_property('min-width', st)) + pad.left + pad.right + bor.left + bor.right
+    h = max(16, ctx.get_property('min-height', st)) + pad.top + pad.bottom + bor.top + bor.bottom
+    return w, h
+
+
+def render(scale, out=None):
     buttons = ['close', 'maximize', 'minimize']
     states = ['idle', 'hover', 'pressed']
     rows = [(m, a) for m in (False, True) for a in (True, False)]
     cols = [(b, s) for b in buttons for s in states]
     w, h = CELL * len(cols), CELL * len(rows)
-    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, w * SCALE, h * SCALE)
-    surf.set_device_scale(SCALE, SCALE)
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, w * scale, h * scale)
+    surf.set_device_scale(scale, scale)
     cr = cairo.Context(surf)
     cr.set_source_rgb(0.094, 0.094, 0.094)
     cr.paint()
     for r, (maximized, active) in enumerate(rows):
         for c, (btn, state) in enumerate(cols):
-            ctx = button_context(btn, maximized, active, state)
-            mw = ctx.get_property('min-width', ctx.get_state())
-            mh = ctx.get_property('min-height', ctx.get_state())
+            ctx = button_context(btn, maximized, active, state, scale)
+            mw, mh = button_size(ctx)
             x = c * CELL + (CELL - mw) / 2
             y = r * CELL + (CELL - mh) / 2
             Gtk.render_background(ctx, cr, x, y, mw, mh)
             Gtk.render_frame(ctx, cr, x, y, mw, mh)
-            if r == 0 and c == 0:
+            if out and r == 0 and c == 0:
                 m = ctx.get_margin(ctx.get_state())
                 print('close margin l/r restored:', m.left, m.right, 'size', mw, mh)
-            if r == 2 and c == 0:
+            if out and r == 0 and c == 6:
+                print('minimize size:', mw, mh)
+            if out and r == 2 and c == 0:
                 m = ctx.get_margin(ctx.get_state())
                 print('close margin l/r maximized:', m.left, m.right)
-    surf.write_to_png(sys.argv[1])
+    if out:
+        surf.write_to_png(out)
+
+
+def main():
+    Gtk.init([])
+    if PREWARM:
+        render(PREWARM)
+    render(SCALE, sys.argv[1])
 
 
 if __name__ == '__main__':

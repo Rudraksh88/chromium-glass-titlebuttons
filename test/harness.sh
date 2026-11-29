@@ -3,14 +3,15 @@
 # session. Uses this repo's CSS/artwork plus the live KDE files from
 # ~/.config/gtk-3.0 (colors, KDE's generated decoration CSS and assets).
 #
-# usage: harness.sh sheet OUT.png          all 36 button states through GTK3
+# usage: harness.sh sheet OUT.png [SCALE [PREWARM]]  all 36 states via GTK3
 #                                          (test/gtkrender.py), no browser
-#        harness.sh start [brave|chrome]   browser on Xvfb :99, fresh profile,
+#        harness.sh start [brave|chrome|helium]  browser on Xvfb :99, fresh profile,
 #                                          GTK theme, 1.5x scale
 #        harness.sh shot NAME [WxH+X+Y]    screenshot into $T/shots
 #        harness.sh stop
 #   NOGLASS=1        KDE's stock buttons instead (the "before" state)
 #   GLASS_TEST_DIR   work dir (default /tmp/glass-titlebuttons-test)
+#   PREFS            Preferences JSON for the fresh profile
 #
 # Brave Origin shows an onboarding dialog on a fresh profile; with the
 # default geometry, `xdotool mousemove 700 716 click 1` dismisses it.
@@ -24,6 +25,9 @@ G=$HOME/.config/gtk-3.0
 D=:99
 export DISPLAY=$D
 IMPORT='@import url("glass-titlebuttons.css");'
+DEFAULT_PREFS='{"extensions":{"theme":{"system_theme":1}},"browser":{"custom_chrome_frame":true}}'
+# Helium's vertical-tabs layout (toolbar shares the row with the buttons):
+HELIUM_PREFS='{"extensions":{"theme":{"system_theme":1}},"browser":{"custom_chrome_frame":true},"helium":{"browser":{"layout":2}}}'
 
 setup_xdg() {
   rm -rf "$T/xdg"
@@ -55,24 +59,24 @@ sheet)
   # it's the module that puts window_decorations.css at priority 801.
   env -i PATH=/usr/bin HOME="$HOME" DISPLAY=$D XDG_CONFIG_HOME="$T/xdg" \
     GTK_MODULES=window-decorations-gtk-module \
-    python3 "$HERE/gtkrender.py" "${2:-$T/shots/sheet.png}" 2>&1 | grep -v "no size field"
+    python3 "$HERE/gtkrender.py" "${2:-$T/shots/sheet.png}" "${@:3}" 2>&1 | grep -v "no size field"
   ;;
 start)
   browser=${2:-brave}
   [ $# -ge 2 ] && shift 2 || shift $#
+  case $browser in
+    brave)  BIN=/opt/brave-origin-bin/brave ;;
+    chrome) BIN=/opt/google/chrome/chrome ;;
+    helium) BIN=/opt/helium-browser-bin/helium; PREFS=${PREFS:-$HELIUM_PREFS} ;;
+    *)      BIN=$browser ;;
+  esac
   "$0" stop >/dev/null 2>&1
   setup_xdg
   rm -rf "$T/profile"
   mkdir -p "$T/profile/Default"
-  echo '{"extensions":{"theme":{"system_theme":1}},"browser":{"custom_chrome_frame":true}}' \
-    > "$T/profile/Default/Preferences"
+  echo "${PREFS:-$DEFAULT_PREFS}" > "$T/profile/Default/Preferences"
   touch "$T/profile/First Run"
   start_x
-  case $browser in
-    brave)  BIN=/opt/brave-origin-bin/brave ;;
-    chrome) BIN=/opt/google/chrome/chrome ;;
-    *)      BIN=$browser ;;
-  esac
   setsid env -i PATH=/usr/bin HOME="$HOME" DISPLAY=$D LANG=en_US.UTF-8 \
     XDG_CONFIG_HOME="$T/xdg" XDG_CACHE_HOME="$T/cache" \
     dbus-run-session -- "$BIN" --user-data-dir="$T/profile" --no-first-run \
@@ -80,7 +84,7 @@ start)
       --force-device-scale-factor=1.5 --disable-gpu --window-position=0,0 \
       --window-size=900,500 "$@" about:blank >"$T/browser.log" 2>&1 &
   sleep 7
-  xdotool search --onlyvisible --class 'brave|chrome' | head -1
+  xdotool search --onlyvisible --class 'brave|chrom|helium' | head -1
   ;;
 shot)
   import -window root ${3:+-crop $3} "$T/shots/$2.png"
@@ -92,7 +96,7 @@ stop)
   sleep 1
   ;;
 *)
-  sed -n '6,13p' "$0"
+  sed -n '6,14p' "$0"
   exit 1
   ;;
 esac

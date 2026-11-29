@@ -20,6 +20,13 @@
    150ms. It knows nothing about the cluster, so a glyph comes up on the
    hovered button only, not on all three like in the decoration.
 
+   Every image goes through -gtk-scaled(1x, 2x). GTK3 rasterizes a url()
+   image once and caches its scaled copy by logical size only; with one
+   shared image, a paint at 1x (a Wayland window before it learns the output
+   scale) left a 16px copy that later 2x renders reused, blocky, until a
+   resize changed the button size. Per-scale images keep separate caches and
+   are each rasterized at exact size (16px / 32px).
+
    Artwork: glass-titlebuttons/build.py. Undo: delete the @import line at the
    top of window_decorations.css (or run inject.sh --remove) and restart the
    browser. */
@@ -51,45 +58,80 @@ window.csd headerbar.titlebar windowcontrols > button.titlebutton image {
   color: transparent;
 }
 
-/* Window edge to the first dot (layout is close,maximize,minimize). */
+/* Spacing (layout is close,maximize,minimize):
+   - window edge to the first dot = Breeze's ~6px headerbar padding + the
+     close margin-left: 13px -> 19px, as in Ghostty (16px maximized);
+   - between dots = margin-right 3px + the 6px Chromium adds -> 9px;
+   - last dot to the toolbar/tabs = whatever the browser puts there plus the
+     minimize padding-right. Browsers raise the last button's margin-right
+     to their own tab-strip/toolbar padding, so a margin there does nothing;
+     they do lay out from the buttons' bounds. The padding widens the button
+     with a transparent strip; the dot is pinned to its left edge. */
 window.csd headerbar.titlebar windowcontrols > button.titlebutton.close {
-  margin-left: 15px;
+  margin-left: 13px;
 }
 
 window.csd.maximized headerbar.titlebar windowcontrols > button.titlebutton.close {
-  margin-left: 12px;
+  margin-left: 10px;
+}
+
+window.csd headerbar.titlebar windowcontrols > button.titlebutton.minimize {
+  padding-right: 4px;
+  background-position: left center;
 }
 
 /* ---- focused window ---------------------------------------------------- */
 
-window.csd headerbar.titlebar windowcontrols > button.titlebutton.close    { background-image: url("glass-titlebuttons/red-idle.svg"); }
-window.csd headerbar.titlebar windowcontrols > button.titlebutton.maximize { background-image: url("glass-titlebuttons/yellow-idle.svg"); }
-window.csd headerbar.titlebar windowcontrols > button.titlebutton.minimize { background-image: url("glass-titlebuttons/green-idle.svg"); }
+window.csd headerbar.titlebar windowcontrols > button.titlebutton.close {
+  background-image: -gtk-scaled(url("glass-titlebuttons/1x/red-idle.svg"), url("glass-titlebuttons/2x/red-idle.svg"));
+}
+window.csd headerbar.titlebar windowcontrols > button.titlebutton.maximize {
+  background-image: -gtk-scaled(url("glass-titlebuttons/1x/yellow-idle.svg"), url("glass-titlebuttons/2x/yellow-idle.svg"));
+}
+window.csd headerbar.titlebar windowcontrols > button.titlebutton.minimize {
+  background-image: -gtk-scaled(url("glass-titlebuttons/1x/green-idle.svg"), url("glass-titlebuttons/2x/green-idle.svg"));
+}
 
 window.csd headerbar.titlebar windowcontrols > button.titlebutton.close:hover {
-  background-image: url("glass-titlebuttons/glyph-close-dark.svg"), url("glass-titlebuttons/red-hover.svg");
+  background-image:
+    -gtk-scaled(url("glass-titlebuttons/1x/glyph-close-dark.svg"), url("glass-titlebuttons/2x/glyph-close-dark.svg")),
+    -gtk-scaled(url("glass-titlebuttons/1x/red-hover.svg"), url("glass-titlebuttons/2x/red-hover.svg"));
 }
 window.csd headerbar.titlebar windowcontrols > button.titlebutton.maximize:hover {
-  background-image: url("glass-titlebuttons/glyph-maximize-dark.svg"), url("glass-titlebuttons/yellow-hover.svg");
+  background-image:
+    -gtk-scaled(url("glass-titlebuttons/1x/glyph-maximize-dark.svg"), url("glass-titlebuttons/2x/glyph-maximize-dark.svg")),
+    -gtk-scaled(url("glass-titlebuttons/1x/yellow-hover.svg"), url("glass-titlebuttons/2x/yellow-hover.svg"));
 }
 window.csd.maximized headerbar.titlebar windowcontrols > button.titlebutton.maximize:hover {
-  background-image: url("glass-titlebuttons/glyph-restore-dark.svg"), url("glass-titlebuttons/yellow-hover.svg");
+  background-image:
+    -gtk-scaled(url("glass-titlebuttons/1x/glyph-restore-dark.svg"), url("glass-titlebuttons/2x/glyph-restore-dark.svg")),
+    -gtk-scaled(url("glass-titlebuttons/1x/yellow-hover.svg"), url("glass-titlebuttons/2x/yellow-hover.svg"));
 }
 window.csd headerbar.titlebar windowcontrols > button.titlebutton.minimize:hover {
-  background-image: url("glass-titlebuttons/glyph-minimize-dark.svg"), url("glass-titlebuttons/green-hover.svg");
+  background-image:
+    -gtk-scaled(url("glass-titlebuttons/1x/glyph-minimize-dark.svg"), url("glass-titlebuttons/2x/glyph-minimize-dark.svg")),
+    -gtk-scaled(url("glass-titlebuttons/1x/green-hover.svg"), url("glass-titlebuttons/2x/green-hover.svg"));
 }
 
 window.csd headerbar.titlebar windowcontrols > button.titlebutton.close:hover:active {
-  background-image: url("glass-titlebuttons/glyph-close-dark.svg"), url("glass-titlebuttons/red-pressed.svg");
+  background-image:
+    -gtk-scaled(url("glass-titlebuttons/1x/glyph-close-dark.svg"), url("glass-titlebuttons/2x/glyph-close-dark.svg")),
+    -gtk-scaled(url("glass-titlebuttons/1x/red-pressed.svg"), url("glass-titlebuttons/2x/red-pressed.svg"));
 }
 window.csd headerbar.titlebar windowcontrols > button.titlebutton.maximize:hover:active {
-  background-image: url("glass-titlebuttons/glyph-maximize-dark.svg"), url("glass-titlebuttons/yellow-pressed.svg");
+  background-image:
+    -gtk-scaled(url("glass-titlebuttons/1x/glyph-maximize-dark.svg"), url("glass-titlebuttons/2x/glyph-maximize-dark.svg")),
+    -gtk-scaled(url("glass-titlebuttons/1x/yellow-pressed.svg"), url("glass-titlebuttons/2x/yellow-pressed.svg"));
 }
 window.csd.maximized headerbar.titlebar windowcontrols > button.titlebutton.maximize:hover:active {
-  background-image: url("glass-titlebuttons/glyph-restore-dark.svg"), url("glass-titlebuttons/yellow-pressed.svg");
+  background-image:
+    -gtk-scaled(url("glass-titlebuttons/1x/glyph-restore-dark.svg"), url("glass-titlebuttons/2x/glyph-restore-dark.svg")),
+    -gtk-scaled(url("glass-titlebuttons/1x/yellow-pressed.svg"), url("glass-titlebuttons/2x/yellow-pressed.svg"));
 }
 window.csd headerbar.titlebar windowcontrols > button.titlebutton.minimize:hover:active {
-  background-image: url("glass-titlebuttons/glyph-minimize-dark.svg"), url("glass-titlebuttons/green-pressed.svg");
+  background-image:
+    -gtk-scaled(url("glass-titlebuttons/1x/glyph-minimize-dark.svg"), url("glass-titlebuttons/2x/glyph-minimize-dark.svg")),
+    -gtk-scaled(url("glass-titlebuttons/1x/green-pressed.svg"), url("glass-titlebuttons/2x/green-pressed.svg"));
 }
 
 /* ---- unfocused window: the decoration's translucent white glass -------- */
@@ -97,31 +139,47 @@ window.csd headerbar.titlebar windowcontrols > button.titlebutton.minimize:hover
 window.csd headerbar.titlebar windowcontrols > button.titlebutton.close:backdrop,
 window.csd headerbar.titlebar windowcontrols > button.titlebutton.maximize:backdrop,
 window.csd headerbar.titlebar windowcontrols > button.titlebutton.minimize:backdrop {
-  background-image: url("glass-titlebuttons/inactive-idle.svg");
+  background-image: -gtk-scaled(url("glass-titlebuttons/1x/inactive-idle.svg"), url("glass-titlebuttons/2x/inactive-idle.svg"));
 }
 
 window.csd headerbar.titlebar windowcontrols > button.titlebutton.close:backdrop:hover {
-  background-image: url("glass-titlebuttons/glyph-close-light.svg"), url("glass-titlebuttons/inactive-hover.svg");
+  background-image:
+    -gtk-scaled(url("glass-titlebuttons/1x/glyph-close-light.svg"), url("glass-titlebuttons/2x/glyph-close-light.svg")),
+    -gtk-scaled(url("glass-titlebuttons/1x/inactive-hover.svg"), url("glass-titlebuttons/2x/inactive-hover.svg"));
 }
 window.csd headerbar.titlebar windowcontrols > button.titlebutton.maximize:backdrop:hover {
-  background-image: url("glass-titlebuttons/glyph-maximize-light.svg"), url("glass-titlebuttons/inactive-hover.svg");
+  background-image:
+    -gtk-scaled(url("glass-titlebuttons/1x/glyph-maximize-light.svg"), url("glass-titlebuttons/2x/glyph-maximize-light.svg")),
+    -gtk-scaled(url("glass-titlebuttons/1x/inactive-hover.svg"), url("glass-titlebuttons/2x/inactive-hover.svg"));
 }
 window.csd.maximized headerbar.titlebar windowcontrols > button.titlebutton.maximize:backdrop:hover {
-  background-image: url("glass-titlebuttons/glyph-restore-light.svg"), url("glass-titlebuttons/inactive-hover.svg");
+  background-image:
+    -gtk-scaled(url("glass-titlebuttons/1x/glyph-restore-light.svg"), url("glass-titlebuttons/2x/glyph-restore-light.svg")),
+    -gtk-scaled(url("glass-titlebuttons/1x/inactive-hover.svg"), url("glass-titlebuttons/2x/inactive-hover.svg"));
 }
 window.csd headerbar.titlebar windowcontrols > button.titlebutton.minimize:backdrop:hover {
-  background-image: url("glass-titlebuttons/glyph-minimize-light.svg"), url("glass-titlebuttons/inactive-hover.svg");
+  background-image:
+    -gtk-scaled(url("glass-titlebuttons/1x/glyph-minimize-light.svg"), url("glass-titlebuttons/2x/glyph-minimize-light.svg")),
+    -gtk-scaled(url("glass-titlebuttons/1x/inactive-hover.svg"), url("glass-titlebuttons/2x/inactive-hover.svg"));
 }
 
 window.csd headerbar.titlebar windowcontrols > button.titlebutton.close:backdrop:hover:active {
-  background-image: url("glass-titlebuttons/glyph-close-light.svg"), url("glass-titlebuttons/inactive-pressed.svg");
+  background-image:
+    -gtk-scaled(url("glass-titlebuttons/1x/glyph-close-light.svg"), url("glass-titlebuttons/2x/glyph-close-light.svg")),
+    -gtk-scaled(url("glass-titlebuttons/1x/inactive-pressed.svg"), url("glass-titlebuttons/2x/inactive-pressed.svg"));
 }
 window.csd headerbar.titlebar windowcontrols > button.titlebutton.maximize:backdrop:hover:active {
-  background-image: url("glass-titlebuttons/glyph-maximize-light.svg"), url("glass-titlebuttons/inactive-pressed.svg");
+  background-image:
+    -gtk-scaled(url("glass-titlebuttons/1x/glyph-maximize-light.svg"), url("glass-titlebuttons/2x/glyph-maximize-light.svg")),
+    -gtk-scaled(url("glass-titlebuttons/1x/inactive-pressed.svg"), url("glass-titlebuttons/2x/inactive-pressed.svg"));
 }
 window.csd.maximized headerbar.titlebar windowcontrols > button.titlebutton.maximize:backdrop:hover:active {
-  background-image: url("glass-titlebuttons/glyph-restore-light.svg"), url("glass-titlebuttons/inactive-pressed.svg");
+  background-image:
+    -gtk-scaled(url("glass-titlebuttons/1x/glyph-restore-light.svg"), url("glass-titlebuttons/2x/glyph-restore-light.svg")),
+    -gtk-scaled(url("glass-titlebuttons/1x/inactive-pressed.svg"), url("glass-titlebuttons/2x/inactive-pressed.svg"));
 }
 window.csd headerbar.titlebar windowcontrols > button.titlebutton.minimize:backdrop:hover:active {
-  background-image: url("glass-titlebuttons/glyph-minimize-light.svg"), url("glass-titlebuttons/inactive-pressed.svg");
+  background-image:
+    -gtk-scaled(url("glass-titlebuttons/1x/glyph-minimize-light.svg"), url("glass-titlebuttons/2x/glyph-minimize-light.svg")),
+    -gtk-scaled(url("glass-titlebuttons/1x/inactive-pressed.svg"), url("glass-titlebuttons/2x/inactive-pressed.svg"));
 }
