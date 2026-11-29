@@ -8,6 +8,7 @@ macOS glass traffic lights for Chromium browsers (Brave, Chrome, Helium) on KDE 
 | After, focused: idle, hover close, hover maximize, press maximize | ![focused](docs/brave-focused.png) |
 | After, unfocused: idle, hover, press | ![unfocused](docs/brave-unfocused.png) |
 | Helium spacing: before (12px after the group), after (16px), minimize hover | ![helium](docs/helium-spacing.png) |
+| Brave vertical tabs, Wayland: before (2px high), after (centred on toolbar and omnibox) | ![brave vtabs](docs/brave-vtabs-centering.png) |
 
 `docs/contact-sheet.png` has all 36 states rendered through GTK3. Rows are restored/maximized × focused/unfocused. Columns are idle, hover and pressed for each button.
 
@@ -23,6 +24,8 @@ macOS glass traffic lights for Chromium browsers (Brave, Chrome, Helium) on KDE 
 - **Every image is `-gtk-scaled(1x, 2x)`.** GTK3 rasterizes a `url()` image once, at the SVG's intrinsic size, and caches its scaled copy keyed by **logical** size only. With one shared image, a paint at 1× (a Wayland window painting before it learns the output scale) left a 16px copy that later 2× renders reused. The result was blocky buttons until a resize changed the button size; Helium hit this most often. With `-gtk-scaled`, each scale has its own image instance and cache, and each SVG is rasterized at exact size (16px in `1x/`, 32px in `2x/`). `harness.sh sheet out.png 2 1` reproduces the old failure by pre-warming at 1×: it must equal a cold 2× render.
 - **The gap after the group comes from button width, not margin.** Chromium turns the last button's `margin-right` into exclusion padding, but the tab strip and Helium's toolbar raise that padding to their own minimum, so a small margin does nothing. Every layout does start after the union of the button bounds. So the minimize button gets a transparent `padding-right`, with its dot pinned by `background-position: left center`.
 
+- **Brave with vertical tabs gets a GTK theme of its own.** Chromium centres the buttons in the top area that the browser hands it. Brave's vertical-tabs toolbar sits 2px below that centre, in both window states. Chrome and Brave with horizontal tabs are centred already, and GTK3 CSS can't tell browsers apart. `GTK_THEME` is the only per-process CSS knob, so `bin/brave-origin` (installed into `~/.local/bin`, which comes first in Plasma's `PATH`, so the stock `Exec=brave-origin` desktop entry picks it up) runs Brave with `themes/Breeze-BraveVTabs`. That theme is Breeze plus `padding-top: 4px` on Chromium's `headerbar.header-bar` node; real GtkHeaderBars only carry `.titlebar`. A theme loads below the 801 file that sets the buttons' margins, but nothing above it sets headerbar padding, and Chromium adds that padding to the space above the buttons before centring. Side effects: `GTK_THEME` pins the dark variant and is inherited by apps Brave starts (the theme is plain Breeze for those, with GTK4 included). If you switch Brave to horizontal tabs, delete `~/.local/bin/brave-origin`.
+
 Chromium renders one image per state and crossfades idle to hover over about 150ms. It knows nothing about the button group, so a glyph shows on the hovered button only, not on all three like in the decoration. The CSS is GTK3 only; Brave and Chrome use GTK3 unless started with `--gtk-version=4`.
 
 ## Layout
@@ -36,18 +39,21 @@ gtk-3.0/glass-titlebuttons/           -> ~/.config/gtk-3.0/glass-titlebuttons/
     build.py                          regenerates 1x/ and 2x/
     inject.sh                         adds/removes the @import
 systemd/glass-titlebuttons.{path,service}  -> ~/.config/systemd/user/
-test/                                 Xvfb harness, GTK3 renderer
+themes/Breeze-BraveVTabs/             -> ~/.local/share/themes/   (Brave only)
+bin/brave-origin                      -> ~/.local/bin/            (Brave only)
+test/                                 Xvfb harness, nested Wayland, GTK3 renderer
 docs/                                 screenshots
 ```
 
 ## Install / uninstall
 
 ```sh
-./install.sh      # copies files, enables the path unit, injects the import
+./install.sh      # copies files, enables the path unit, injects the import,
+                  # adds the Brave launcher if Brave Origin is installed
 ./uninstall.sh    # disables the unit, removes the import and the files
 ```
 
-Restart the browser after either one. GTK3 doesn't reload CSS while it runs.
+Quit the browser completely and start it again after either one. GTK3 doesn't reload CSS while it runs, and Brave only picks up `GTK_THEME` when it's started through the launcher.
 
 ## Tuning
 
@@ -71,6 +77,15 @@ xdotool mousemove 700 716 click 1   # dismiss Brave Origin's onboarding dialog
 test/states.sh run1                 # idle / hover / press montage
 test/harness.sh stop
 NOGLASS=1 test/harness.sh ...       # KDE's stock buttons, for comparison
+```
+
+`test/wayland.sh` runs the browsers on a nested headless `kwin_wayland --virtual` at 1.5×. That gives real Wayland frame insets and a working maximize, which the X11 harness lacks. It copies your dconf, since GTK3 on Wayland reads the theme and button layout from GSettings, not `settings.ini`. Run `harness.sh start brave` first and dismiss the onboarding, so the profile exists; the X11 harness also reads the vertical offset about 1.7px too high.
+
+```sh
+test/wayland.sh up
+VTABS=1 test/wayland.sh run brave     # as bin/brave-origin launches it
+test/wayland.sh shot r1; test/wayland.sh max; test/wayland.sh shot r2
+test/harness.sh stop; test/wayland.sh down
 ```
 
 `harness.sh sheet` should match `docs/contact-sheet.png` pixel for pixel, and the pre-warmed 2× sheet should match a cold 2× one (`magick compare -metric AE`). There's no window manager on the test display (kwin_x11 is broken on this system), so maximize does nothing in the browser there. The maximized states are covered by `sheet`.

@@ -1,0 +1,16 @@
+/* Breeze, plus one nudge for Brave with vertical tabs (see README).
+
+   Brave's vertical-tabs toolbar sits 2px below the centre of the area
+   Chromium centres the caption buttons in. GTK_THEME is the only per-process
+   CSS knob GTK3 has, so bin/brave-origin runs Brave with this theme. A
+   theme loads below glass-titlebuttons.css, which sets the buttons' own
+   margins, but nothing above sets the headerbar's padding. Chromium adds it
+   to the space above the buttons before centring, so 4px moves them down 2.
+   Real GtkHeaderBars have no .header-bar class; only Chromium's frame
+   matches. */
+
+@import url("file:///usr/share/themes/Breeze/gtk-3.0/gtk-dark.css");
+
+window.csd > headerbar.header-bar.titlebar {
+  padding-top: 4px;
+}

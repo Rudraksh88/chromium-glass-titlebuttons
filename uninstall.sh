@@ -11,5 +11,10 @@ if [ -x "$G/glass-titlebuttons/inject.sh" ]; then
 fi
 rm -f "$G/glass-titlebuttons.css" "$U/glass-titlebuttons.path" "$U/glass-titlebuttons.service"
 rm -rf "$G/glass-titlebuttons"
+B="$HOME/.local/bin/brave-origin"
+if [ -f "$B" ] && grep -q chromium-glass-titlebuttons "$B"; then
+    rm -f "$B"
+fi
+rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/themes/Breeze-BraveVTabs"
 systemctl --user daemon-reload
 echo "Removed. Restart Brave/Chrome to get KDE's buttons back."
