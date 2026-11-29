@@ -1,0 +1,10 @@
+[Unit]
+Description=Import Chromium glass title buttons into window_decorations.css
+Documentation=file://%h/.config/gtk-3.0/glass-titlebuttons.css
+
+[Service]
+Type=oneshot
+ExecStart=%h/.config/gtk-3.0/glass-titlebuttons/inject.sh
+
+[Install]
+WantedBy=default.target

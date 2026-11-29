@@ -1,0 +1,28 @@
+#!/bin/sh
+# Install (or update) the glass title buttons for Chromium browsers in
+# "Use GTK" mode. Safe to re-run.
+#   adds:  ~/.config/gtk-3.0/glass-titlebuttons.css
+#          ~/.config/gtk-3.0/glass-titlebuttons/   (SVGs, build.py, inject.sh)
+#          ~/.config/systemd/user/glass-titlebuttons.{path,service}
+#   edits: ~/.config/gtk-3.0/window_decorations.css (one @import line on top;
+#          kded regenerates this file anyway)
+# Undo with ./uninstall.sh.
+set -eu
+REPO=$(cd "$(dirname "$0")" && pwd)
+G="${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0"
+U="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+
+mkdir -p "$G/glass-titlebuttons" "$U"
+cp "$REPO/gtk-3.0/glass-titlebuttons.css" "$G/"
+cp "$REPO"/gtk-3.0/glass-titlebuttons/*.svg \
+   "$REPO"/gtk-3.0/glass-titlebuttons/build.py \
+   "$REPO"/gtk-3.0/glass-titlebuttons/inject.sh "$G/glass-titlebuttons/"
+chmod +x "$G/glass-titlebuttons/inject.sh" "$G/glass-titlebuttons/build.py"
+cp "$REPO"/systemd/glass-titlebuttons.path "$REPO"/systemd/glass-titlebuttons.service "$U/"
+
+systemctl --user daemon-reload
+systemctl --user enable --now glass-titlebuttons.path glass-titlebuttons.service
+sleep 1
+echo "first line of window_decorations.css: $(head -n 1 "$G/window_decorations.css")"
+echo "path unit: $(systemctl --user is-active glass-titlebuttons.path)"
+echo "Restart Brave/Chrome to load the new buttons."

@@ -1,0 +1,9 @@
+[Unit]
+Description=Re-import Chromium glass title buttons when kded rewrites window_decorations.css
+
+[Path]
+PathChanged=%h/.config/gtk-3.0/window_decorations.css
+Unit=glass-titlebuttons.service
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,127 @@
+/* macOS glass traffic lights for Chromium browsers (Brave, Chrome, Helium)
+   in "Use GTK" mode, matching the KustomSierraBreeze decoration and the
+   Ghostty / Obsidian buttons.
+
+   Why it lives here: kde-gtk-config's window-decorations-gtk-module loads
+   window_decorations.css at priority USER+1 (801), above gtk.css (800), and
+   its generated hover/pressed images are copies of the idle one (kded renders
+   SBE's hover fade at anim=0). So this file is @import-ed from the top of
+   window_decorations.css, and inject.sh puts that line back each time kded
+   rewrites the file (every login, decoration or colour change).
+
+   Every selector goes through `windowcontrols`, a node only Chromium's GTK3
+   frame has (real GTK3 headerbars put title buttons in a `box`), so other
+   GTK3 apps keep KDE's buttons. window_decorations.css's own rules come
+   after the import, so these must outrank them: `headerbar.titlebar` matches
+   the class count of KDE's `.maximized .titlebar button.titlebutton.maximize`
+   and the extra elements break the tie.
+
+   Chromium renders one image per state and crossfades idle -> hover over
+   150ms. It knows nothing about the cluster, so a glyph comes up on the
+   hovered button only, not on all three like in the decoration.
+
+   Artwork: glass-titlebuttons/build.py. Undo: delete the @import line at the
+   top of window_decorations.css (or run inject.sh --remove) and restart the
+   browser. */
+
+/* Button = the 16px dot. `contain` keeps the art inside the button when
+   Chromium shrinks the buttons to fit a short tab strip (its own `contain`
+   fallback sits at priority 800, below this file). */
+window.csd headerbar.titlebar windowcontrols > button.titlebutton {
+  min-width: 16px;
+  min-height: 16px;
+  padding: 0;
+  margin: 0 3px 0 0;
+  border: none;
+  border-image: none;
+  box-shadow: none;
+  outline: none;
+  background-color: transparent;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+}
+
+/* Hide the theme's symbolic icon; the glyph is a background layer. */
+window.csd headerbar.titlebar windowcontrols > button.titlebutton image {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  color: transparent;
+}
+
+/* Window edge to the first dot (layout is close,maximize,minimize). */
+window.csd headerbar.titlebar windowcontrols > button.titlebutton.close {
+  margin-left: 15px;
+}
+
+window.csd.maximized headerbar.titlebar windowcontrols > button.titlebutton.close {
+  margin-left: 12px;
+}
+
+/* ---- focused window ---------------------------------------------------- */
+
+window.csd headerbar.titlebar windowcontrols > button.titlebutton.close    { background-image: url("glass-titlebuttons/red-idle.svg"); }
+window.csd headerbar.titlebar windowcontrols > button.titlebutton.maximize { background-image: url("glass-titlebuttons/yellow-idle.svg"); }
+window.csd headerbar.titlebar windowcontrols > button.titlebutton.minimize { background-image: url("glass-titlebuttons/green-idle.svg"); }
+
+window.csd headerbar.titlebar windowcontrols > button.titlebutton.close:hover {
+  background-image: url("glass-titlebuttons/glyph-close-dark.svg"), url("glass-titlebuttons/red-hover.svg");
+}
+window.csd headerbar.titlebar windowcontrols > button.titlebutton.maximize:hover {
+  background-image: url("glass-titlebuttons/glyph-maximize-dark.svg"), url("glass-titlebuttons/yellow-hover.svg");
+}
+window.csd.maximized headerbar.titlebar windowcontrols > button.titlebutton.maximize:hover {
+  background-image: url("glass-titlebuttons/glyph-restore-dark.svg"), url("glass-titlebuttons/yellow-hover.svg");
+}
+window.csd headerbar.titlebar windowcontrols > button.titlebutton.minimize:hover {
+  background-image: url("glass-titlebuttons/glyph-minimize-dark.svg"), url("glass-titlebuttons/green-hover.svg");
+}
+
+window.csd headerbar.titlebar windowcontrols > button.titlebutton.close:hover:active {
+  background-image: url("glass-titlebuttons/glyph-close-dark.svg"), url("glass-titlebuttons/red-pressed.svg");
+}
+window.csd headerbar.titlebar windowcontrols > button.titlebutton.maximize:hover:active {
+  background-image: url("glass-titlebuttons/glyph-maximize-dark.svg"), url("glass-titlebuttons/yellow-pressed.svg");
+}
+window.csd.maximized headerbar.titlebar windowcontrols > button.titlebutton.maximize:hover:active {
+  background-image: url("glass-titlebuttons/glyph-restore-dark.svg"), url("glass-titlebuttons/yellow-pressed.svg");
+}
+window.csd headerbar.titlebar windowcontrols > button.titlebutton.minimize:hover:active {
+  background-image: url("glass-titlebuttons/glyph-minimize-dark.svg"), url("glass-titlebuttons/green-pressed.svg");
+}
+
+/* ---- unfocused window: the decoration's translucent white glass -------- */
+
+window.csd headerbar.titlebar windowcontrols > button.titlebutton.close:backdrop,
+window.csd headerbar.titlebar windowcontrols > button.titlebutton.maximize:backdrop,
+window.csd headerbar.titlebar windowcontrols > button.titlebutton.minimize:backdrop {
+  background-image: url("glass-titlebuttons/inactive-idle.svg");
+}
+
+window.csd headerbar.titlebar windowcontrols > button.titlebutton.close:backdrop:hover {
+  background-image: url("glass-titlebuttons/glyph-close-light.svg"), url("glass-titlebuttons/inactive-hover.svg");
+}
+window.csd headerbar.titlebar windowcontrols > button.titlebutton.maximize:backdrop:hover {
+  background-image: url("glass-titlebuttons/glyph-maximize-light.svg"), url("glass-titlebuttons/inactive-hover.svg");
+}
+window.csd.maximized headerbar.titlebar windowcontrols > button.titlebutton.maximize:backdrop:hover {
+  background-image: url("glass-titlebuttons/glyph-restore-light.svg"), url("glass-titlebuttons/inactive-hover.svg");
+}
+window.csd headerbar.titlebar windowcontrols > button.titlebutton.minimize:backdrop:hover {
+  background-image: url("glass-titlebuttons/glyph-minimize-light.svg"), url("glass-titlebuttons/inactive-hover.svg");
+}
+
+window.csd headerbar.titlebar windowcontrols > button.titlebutton.close:backdrop:hover:active {
+  background-image: url("glass-titlebuttons/glyph-close-light.svg"), url("glass-titlebuttons/inactive-pressed.svg");
+}
+window.csd headerbar.titlebar windowcontrols > button.titlebutton.maximize:backdrop:hover:active {
+  background-image: url("glass-titlebuttons/glyph-maximize-light.svg"), url("glass-titlebuttons/inactive-pressed.svg");
+}
+window.csd.maximized headerbar.titlebar windowcontrols > button.titlebutton.maximize:backdrop:hover:active {
+  background-image: url("glass-titlebuttons/glyph-restore-light.svg"), url("glass-titlebuttons/inactive-pressed.svg");
+}
+window.csd headerbar.titlebar windowcontrols > button.titlebutton.minimize:backdrop:hover:active {
+  background-image: url("glass-titlebuttons/glyph-minimize-light.svg"), url("glass-titlebuttons/inactive-pressed.svg");
+}
