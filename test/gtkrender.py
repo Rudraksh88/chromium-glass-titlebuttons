@@ -6,19 +6,25 @@ every window state, into one contact sheet.
 rows: restored/maximized x focused/backdrop; cols: per button idle/hover/pressed
 usage: gtkrender.py OUT.png [SCALE] [PREWARM_SCALE]
 
-PREWARM_SCALE renders the sheet once at that scale first, in the same
+PREWARM_SCALE paints the idle buttons once at that scale first, in the same
 process, the way a Wayland window paints at 1x before it learns the output
-scale. GTK3 caches each url() image's scaled copy by logical size only, so
-without per-scale images (-gtk-scaled) the real render reuses that copy.
+scale (hover/pressed images are only rendered on hover). GTK3 caches each
+url() image's scaled copy by logical size only, so an idle image would come
+out blocky in the real render; the gradient dots must not.
+CONTEXT_SCALE=1 also sets the style context's scale, which Brave/Chrome
+158 don't do.
 """
+import os
 import sys
 import gi
 gi.require_version('Gtk', '3.0')
 from gi.repository import Gtk  # noqa: E402
 import cairo  # noqa: E402
 
-SCALE = int(sys.argv[2]) if len(sys.argv) > 2 else 3
+SCALE = int(sys.argv[2]) if len(sys.argv) > 2 else 2
 PREWARM = int(sys.argv[3]) if len(sys.argv) > 3 else 0
+CONTEXT_SCALE = os.environ.get('CONTEXT_SCALE') == '1'
+
 CELL = 24  # logical px per cell
 
 
@@ -39,7 +45,10 @@ def button_context(btn, maximized, active, state, scale):
     p = node(p, 'button', ['titlebutton', btn])
     ctx = Gtk.StyleContext()
     ctx.set_path(p)
-    ctx.set_scale(scale)
+    # Brave/Chrome 158 don't set the context scale either (renders matched a
+    # 1x-resolved -gtk-scaled image); only the surface's device scale changes.
+    if CONTEXT_SCALE:
+        ctx.set_scale(scale)
     flags = {'idle': Gtk.StateFlags.NORMAL,
              'hover': Gtk.StateFlags.PRELIGHT,
              'pressed': Gtk.StateFlags.PRELIGHT | Gtk.StateFlags.ACTIVE}[state]
@@ -60,9 +69,9 @@ def button_size(ctx):
     return w, h
 
 
-def render(scale, out=None):
+def render(scale, out=None, idle_only=False):
     buttons = ['close', 'maximize', 'minimize']
-    states = ['idle', 'hover', 'pressed']
+    states = ['idle'] if idle_only else ['idle', 'hover', 'pressed']
     rows = [(m, a) for m in (False, True) for a in (True, False)]
     cols = [(b, s) for b in buttons for s in states]
     w, h = CELL * len(cols), CELL * len(rows)
@@ -94,7 +103,7 @@ def render(scale, out=None):
 def main():
     Gtk.init([])
     if PREWARM:
-        render(PREWARM)
+        render(PREWARM, idle_only=True)
     render(SCALE, sys.argv[1])
 
 

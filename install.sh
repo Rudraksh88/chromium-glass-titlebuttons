@@ -2,7 +2,7 @@
 # Install (or update) the glass title buttons for Chromium browsers in
 # "Use GTK" mode. Safe to re-run.
 #   adds:  ~/.config/gtk-3.0/glass-titlebuttons.css
-#          ~/.config/gtk-3.0/glass-titlebuttons/   (1x/ 2x/ SVGs, build.py, inject.sh)
+#          ~/.config/gtk-3.0/glass-titlebuttons/   (art.css, glyph SVGs, build.py, inject.sh)
 #          ~/.config/systemd/user/glass-titlebuttons.{path,service}
 #          ~/.local/share/themes/Breeze-BraveVTabs/, ~/.local/bin/brave-origin
 #            (Brave Origin only; centres the buttons on its vertical tabs)
@@ -16,10 +16,10 @@ U="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 
 mkdir -p "$G/glass-titlebuttons" "$U"
 cp "$REPO/gtk-3.0/glass-titlebuttons.css" "$G/"
-# Flat SVGs from before the per-scale 1x/ 2x/ split.
+# Clear artwork from earlier layouts (flat dot SVGs, per-scale 1x/ 2x/).
 rm -f "$G"/glass-titlebuttons/*.svg
 rm -rf "$G/glass-titlebuttons/1x" "$G/glass-titlebuttons/2x"
-cp -r "$REPO"/gtk-3.0/glass-titlebuttons/1x "$REPO"/gtk-3.0/glass-titlebuttons/2x \
+cp "$REPO"/gtk-3.0/glass-titlebuttons/art.css "$REPO"/gtk-3.0/glass-titlebuttons/glyph-*.svg \
    "$REPO"/gtk-3.0/glass-titlebuttons/build.py \
    "$REPO"/gtk-3.0/glass-titlebuttons/inject.sh "$G/glass-titlebuttons/"
 chmod +x "$G/glass-titlebuttons/inject.sh" "$G/glass-titlebuttons/build.py"

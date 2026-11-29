@@ -1,64 +1,145 @@
 #!/usr/bin/env python3
-"""Rebuild the artwork behind ../glass-titlebuttons.css.
+"""Rebuild art.css and the glyph SVGs behind ../glass-titlebuttons.css.
 
-The dots come from Ghostty's glass generator (the "baked" flavour, since GTK
-draws them through librsvg, which has no plus-lighter). The glyphs are
-Ghostty's, with the 0.6 opacity that Ghostty's tabs.css gives them baked in,
-because a GTK3 background layer can't carry its own opacity.
+The dots are drawn with CSS gradients, not images. Ghostty's glass generator
+("baked" flavour) writes each dot as five full-size circles, each filled with
+one linear or radial gradient; this turns every circle into a gradient layer.
+GTK3 draws gradients as vectors at the real device scale, while a url() image
+is rasterized once at its intrinsic size, and Brave/Chrome (158) never set the
+GTK scale on the button context: an image gets rasterized for 1x and then
+stretched for the 2x bitmap Chromium renders at 1.5x. Gradients also have no
+raster cache, so a 1x paint at startup can't leave a blurry copy behind.
 
-Every image is written once per GTK scale (1x/, 2x/) with its intrinsic size
-set to the 16px button at that scale. GTK3 rasterizes a url() image once at
-its intrinsic size and caches the scaled copy by logical size only, so one
-shared image painted at 1x (a Wayland window before it learns the output
-scale) is later reused, blocky, at 2x. The CSS picks a per-scale copy with
--gtk-scaled(), which keeps the caches apart and renders each at exact size.
+The glyphs are vector paths CSS can't draw, so they stay SVG images,
+rasterized at 32px (16px button x 2): crisp at 1.5x and 2x. Hover/pressed
+images are only rendered once the pointer is over a button, after the window
+knows its scale. Their 0.6 opacity (Ghostty's tabs.css) is baked in, because
+a GTK3 background layer can't carry its own opacity.
 
 Device radius 12 = 16px dot x 1.5 display scale / 2.
 
-usage: build.py            (writes 1x/ and 2x/ next to this script)
+usage: build.py            (writes art.css and glyph-*.svg next to this script)
 """
 import os
 import re
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GHOSTTY = os.path.expanduser('~/.config/ghostty/assets')
 GLYPH_OPACITY = '0.6'
+GLYPH_PX = 32
 DEVICE_RADIUS = '12'
-BUTTON = 16
-SCALES = (1, 2)
+NS = '{http://www.w3.org/2000/svg}'
+
+SEL = 'window.csd%s headerbar.titlebar windowcontrols > button.titlebutton.%s%s'
+HUE = {'close': 'red', 'maximize': 'yellow', 'minimize': 'green'}
 
 
-def sized(svg, px):
-    """Set the root <svg> width/height (the size GTK rasterizes it at)."""
-    def fix(m):
-        tag = re.sub(r'\s(width|height)="[^"]*"', '', m.group(0))
-        return tag.replace('<svg', '<svg width="%d" height="%d"' % (px, px), 1)
-    return re.sub(r'<svg\b[^>]*>', fix, svg, count=1)
+def pct(v, box):
+    return ('%.3f' % (100 * v / box)).rstrip('0').rstrip('.') + '%'
+
+
+def color(stop):
+    rgb = re.match(r'rgb\((\d+),(\d+),(\d+)\)', stop.get('stop-color')).groups()
+    a = float(stop.get('stop-opacity', '1'))
+    return 'rgba(%s,%s,%s,%s)' % (rgb + (('%.4f' % a).rstrip('0').rstrip('.') or '0',))
+
+
+def gtk3_radial_offsets(wanted):
+    """GTK 3.24's radial-gradient puts each explicit stop at the previous
+    stop's position plus its own (gtkcssimageradial.c: `step = pos / (i -
+    last)` where linear has `(pos - offset)`), so stops past the first drift
+    off the end. Emit offsets that it accumulates back to the wanted ones:
+    p0 = w0, pk = wk - p(k-1); non-negative for increasing stops, so its
+    MAX (pos, 0) never bites."""
+    out = []
+    for i, w in enumerate(wanted):
+        p = w if i == 0 else w - out[-1]
+        assert p >= 0, wanted
+        out.append(p)
+    return out
+
+
+def layers(svg_text):
+    """CSS background layers (top first) for one glassgen dot."""
+    root = ET.fromstring(svg_text)
+    box = float(root.get('viewBox').split()[2])
+    grads = {}
+    for g in root.iter():
+        tag = g.tag.replace(NS, '')
+        if tag not in ('linearGradient', 'radialGradient'):
+            continue
+        assert g.get('gradientUnits') == 'userSpaceOnUse'
+        stops = list(g.iter(NS + 'stop'))
+        # Same RGB on every stop (or all opaque): CSS's premultiplied
+        # interpolation then matches SVG's.
+        rgbs = {s.get('stop-color') for s in stops}
+        assert len(rgbs) == 1 or all(float(s.get('stop-opacity', '1')) == 1 for s in stops)
+        offsets = [float(s.get('offset')) for s in stops]
+        if tag == 'radialGradient':
+            offsets = gtk3_radial_offsets(offsets)
+        css_stops = ', '.join('%s %s' % (color(s), pct(o, 1)) for s, o in zip(stops, offsets))
+        if tag == 'linearGradient':
+            assert (g.get('x1'), g.get('y1'), g.get('x2')) == ('0', '0', '0') and float(g.get('y2')) == box
+            grads[g.get('id')] = 'linear-gradient(to bottom, %s)' % css_stops
+        else:
+            cx, cy, r = (float(g.get(k)) for k in ('cx', 'cy', 'r'))
+            grads[g.get('id')] = 'radial-gradient(ellipse %s %s at %s %s, %s)' % (
+                pct(r, box), pct(r, box), pct(cx, box), pct(cy, box), css_stops)
+    out = []
+    for c in root.iter(NS + 'circle'):
+        # Every circle covers the whole box; the button's rounded clip is the circle.
+        assert (float(c.get('cx')), float(c.get('cy')), float(c.get('r'))) == (box / 2, box / 2, box / 2)
+        out.append(grads[re.match(r'url\(#(.+)\)', c.get('fill')).group(1)])
+    return out[::-1]
+
+
+def rule(selectors, glyph, dot):
+    imgs = (['url("glyph-%s.svg")' % glyph] if glyph else []) + dot
+    return '%s {\n  background-image:\n    %s;\n}\n' % (
+        ',\n'.join(selectors), ',\n    '.join(imgs))
 
 
 def main():
-    images = {}
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run([sys.executable, os.path.join(GHOSTTY, 'glass', 'glassgen.py'),
                         tmp, 'baked', DEVICE_RADIUS], check=True)
-        for name in os.listdir(tmp):
-            with open(os.path.join(tmp, name)) as fh:
-                images[name] = fh.read()
+        dots = {n[:-4]: layers(open(os.path.join(tmp, n)).read()) for n in os.listdir(tmp)}
+
+    css = ['/* Generated by build.py from Ghostty\'s glassgen.py; edit that, not this. */\n']
+    css.append('\n/* ---- focused window ---- */\n\n')
+    for b, hue in HUE.items():
+        css.append(rule([SEL % ('', b, '')], None, dots[hue + '-idle']))
+    for state, pseudo in (('hover', ':hover'), ('pressed', ':hover:active')):
+        css.append('\n')
+        for b, hue in HUE.items():
+            css.append(rule([SEL % ('', b, pseudo)], b + '-dark', dots['%s-%s' % (hue, state)]))
+        css.append(rule([SEL % ('.maximized', 'maximize', pseudo)], 'restore-dark', dots['yellow-' + state]))
+    css.append('\n/* ---- unfocused window: the decoration\'s translucent white glass ---- */\n\n')
+    css.append(rule([SEL % ('', b, ':backdrop') for b in HUE], None, dots['inactive-idle']))
+    for state, pseudo in (('hover', ':backdrop:hover'), ('pressed', ':backdrop:hover:active')):
+        css.append('\n')
+        for b in HUE:
+            css.append(rule([SEL % ('', b, pseudo)], b + '-light', dots['inactive-' + state]))
+        css.append(rule([SEL % ('.maximized', 'maximize', pseudo)], 'restore-light', dots['inactive-' + state]))
+    with open(os.path.join(HERE, 'art.css'), 'w') as fh:
+        fh.write(''.join(css))
+
     for name in ('close', 'maximize', 'restore', 'minimize'):
         for tone, suffix in (('dark', ''), ('light', '-light')):
             with open(os.path.join(GHOSTTY, '%s-glyph%s.svg' % (name, suffix))) as fh:
                 svg = fh.read()
-            svg = re.sub(r'(<svg\b[^>]*>)', r'\1<g opacity="%s">' % GLYPH_OPACITY, svg, count=1)
-            images['glyph-%s-%s.svg' % (name, tone)] = svg.replace('</svg>', '</g></svg>')
-    for scale in SCALES:
-        out = os.path.join(HERE, '%dx' % scale)
-        os.makedirs(out, exist_ok=True)
-        for name, svg in images.items():
-            with open(os.path.join(out, name), 'w') as fh:
-                fh.write(sized(svg, BUTTON * scale))
+
+            def sized(m):
+                tag = re.sub(r'\s(width|height)="[^"]*"', '', m.group(0))
+                return tag.replace('<svg', '<svg width="%d" height="%d"' % (GLYPH_PX, GLYPH_PX), 1) + \
+                    '<g opacity="%s">' % GLYPH_OPACITY
+            svg = re.sub(r'<svg\b[^>]*>', sized, svg, count=1).replace('</svg>', '</g></svg>')
+            with open(os.path.join(HERE, 'glyph-%s-%s.svg' % (name, tone)), 'w') as fh:
+                fh.write(svg)
 
 
 if __name__ == '__main__':
