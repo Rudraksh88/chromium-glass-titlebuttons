@@ -12,6 +12,7 @@
 #   NOGLASS=1        KDE's stock buttons instead (the "before" state)
 #   GLASS_TEST_DIR   work dir (default /tmp/glass-titlebuttons-test)
 #   PREFS            Preferences JSON for the fresh profile
+#   GTK_THEME_NAME   run the browser with GTK_THEME=<name>:dark from themes/
 #
 # Brave Origin shows an onboarding dialog on a fresh profile; with the
 # default geometry, `xdotool mousemove 700 716 click 1` dismisses it.
@@ -77,12 +78,24 @@ start)
   echo "${PREFS:-$DEFAULT_PREFS}" > "$T/profile/Default/Preferences"
   touch "$T/profile/First Run"
   start_x
+  # GTK_THEME_NAME=<theme>: run like bin/brave-origin, with themes from this
+  # repo (plus any in $T/data/themes) instead of the installed ones.
+  EXTRA_ENV=
+  if [ -n "${GTK_THEME_NAME:-}" ]; then
+    [ -L "$T/data/themes" ] && rm "$T/data/themes"
+    mkdir -p "$T/data/themes"
+    ln -sfn "$HOME/.local/share/icons" "$T/data/icons"
+    for th in "$REPO"/themes/*; do ln -sfn "$th" "$T/data/themes/"; done
+    EXTRA_ENV="GTK_THEME=$GTK_THEME_NAME:dark XDG_DATA_HOME=$T/data"
+  fi
+  # shellcheck disable=SC2086
   setsid env -i PATH=/usr/bin HOME="$HOME" DISPLAY=$D LANG=en_US.UTF-8 \
-    XDG_CONFIG_HOME="$T/xdg" XDG_CACHE_HOME="$T/cache" \
+    XDG_CONFIG_HOME="$T/xdg" XDG_CACHE_HOME="$T/cache" $EXTRA_ENV \
     dbus-run-session -- "$BIN" --user-data-dir="$T/profile" --no-first-run \
       --no-default-browser-check --ozone-platform=x11 --password-store=basic \
       --force-device-scale-factor=1.5 --disable-gpu --window-position=0,0 \
-      --window-size=900,500 "$@" about:blank >"$T/browser.log" 2>&1 &
+      --window-size=900,500 --force-dark-mode --enable-features=WebUIDarkMode \
+      "$@" about:blank >"$T/browser.log" 2>&1 &
   sleep 7
   xdotool search --onlyvisible --class 'brave|chrom|helium' | head -1
   ;;
@@ -96,7 +109,7 @@ stop)
   sleep 1
   ;;
 *)
-  sed -n '6,14p' "$0"
+  sed -n '6,15p' "$0"
   exit 1
   ;;
 esac

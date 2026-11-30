@@ -1,0 +1,95 @@
+/* Brave-only GTK styling (see README). bin/brave-origin runs Brave with
+   GTK_THEME=Breeze-Brave:dark; gtk.css / gtk-dark.css are Breeze plus this.
+
+   Chromium reads its colours from GTK style contexts rooted at a bare
+   `window.background` node (ui/gtk/gtk_color_mixers.cc), so these selectors
+   go through it; real GTK3 windows carry .csd/.popup/... and their menus sit
+   in a .popup window. A theme loads below gtk.css and window_decorations.css,
+   but neither of those touches these properties.
+
+   Brave keeps its own toolbar, frame and omnibox backgrounds in GTK mode
+   (brave_color_mixer.cc; with Darker on: near-black, not tunable here).
+   What it does take from GTK: icon/text colour, accent, menus, UI font. */
+
+
+/* Vertical tabs: Brave's toolbar sits 2px below the centre of the area
+   Chromium centres the caption buttons in. Headerbar padding is added above
+   the buttons before centring, so 4px moves them down 2. Real GtkHeaderBars
+   have no .header-bar class. Remove this rule for horizontal tabs. */
+window.csd > headerbar.header-bar.titlebar {
+  padding-top: 4px;
+}
+
+/* UI font weight: Chromium takes its font from a bare GtkLabel's Pango
+   context. KDE's font is GitLab Sans SemiBold (580); kde-gtk-config passes
+   "Medium" (500), and GTK3 only takes multiples of 100. */
+label {
+  font-weight: 600;
+}
+
+
+/* ---- browser: the GitHub Dark High Contrast (Mod) theme ---------------- */
+
+/* Toolbar icons and text (theme: toolbar_button_icon / bookmark_text). */
+window.background > label {
+  color: #f0f3f6;
+}
+
+/* Accent: omnibox focus ring, selections (the theme's ring colour). */
+window.background > treeview.view > treeview.view.cell:selected:focus {
+  background-color: #5b67e8;
+  background-image: none;
+}
+
+
+/* ---- context menus: the Kvantum "Rancho" menu -------------------------- */
+
+/* Translucent like Rancho's #22222261; Better Blur DX frosts Brave's popups
+   (they're not in its WindowClasses list, and BlurNonMatching is on). Rancho
+   is 0x61 = 38% opaque over the desktop; web pages are often white, so this
+   keeps more of it. Tune the last number. */
+window.background > menu {
+  background-color: rgba(34, 34, 34, 0.86);
+  background-image: none;
+  border: 1px solid rgba(255, 255, 255, 0.17);   /* menu_inner_outline_color #ffffff2B */
+}
+
+window.background > menu > menuitem > label,
+window.background > menu > menuitem:hover > label {
+  color: rgba(255, 255, 255, 0.8);               /* [MenuItem] text.*.color #ffffffCC */
+}
+
+/* Chromium paints the highlight through GTK (NativeThemeGtk::
+   PaintMenuItemBackground: background and frame) over the item's whole
+   width, ignoring margins. Breeze's 1px decoration-focus border would
+   outline it; Rancho has none. Transparent side borders with a padding-box
+   clip inset it like the native menu (7px left, 11px right); the horizontal
+   radii include them so the visible corners stay 5px round. */
+window.background > menu > menuitem:hover {
+  background-color: rgba(255, 255, 255, 0.1);    /* menu_highlight_color #ffffff1A */
+  background-image: none;
+  background-clip: padding-box;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0 11px 0 7px;
+  border-top-left-radius: 12px 5px;
+  border-bottom-left-radius: 12px 5px;
+  border-top-right-radius: 16px 5px;
+  border-bottom-right-radius: 16px 5px;          /* menu_highlight_radius 4, concentric */
+  box-shadow: none;
+}
+
+window.background > menu > menuitem > accelerator {
+  color: rgba(255, 255, 255, 0.3);               /* as measured on native menus (Rancho's #FFFFFFA8 ends up ~30%) */
+}
+
+window.background > menu > menuitem:disabled > label {
+  color: rgba(255, 255, 255, 0.48);              /* menu_disabled_opacity 0.6 */
+}
+
+/* GTK-painted too; its margin insets it (17px a side, as measured). */
+window.background > menu > separator.horizontal {
+  background-color: rgba(255, 255, 255, 0.19);   /* menu_separator_color #FFFFFF30 */
+  color: rgba(255, 255, 255, 0.19);
+  margin: 0 17px;
+}

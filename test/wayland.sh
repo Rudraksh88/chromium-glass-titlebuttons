@@ -10,7 +10,7 @@
 #        wayland.sh max | restore            (un)maximize the active window
 #        wayland.sh down
 #   BROWSER_ENV="K=V ..."   extra environment for the browser
-#   VTABS=1                 use themes/Breeze-BraveVTabs, as bin/brave-origin does
+#   VTABS=1                 use themes/Breeze-Brave, as bin/brave-origin does
 set -u
 T=${GLASS_TEST_DIR:-/tmp/glass-titlebuttons-test}
 REPO=$(cd "$(dirname "$0")/.." && pwd)
@@ -51,11 +51,13 @@ run)
   # KDE's decoration module explicitly.
   mkdir -p "$T/xdg/dconf" "$T/data"
   cp "$HOME/.config/dconf/user" "$T/xdg/dconf/user"
-  # VTABS=1: run like bin/brave-origin, with the repo's Breeze-BraveVTabs.
+  # VTABS=1: run like bin/brave-origin, with the repo's Breeze-Brave.
   if [ -n "${VTABS:-}" ]; then
-    rm -rf "$T/data/themes" && ln -s "$REPO/themes" "$T/data/themes"
+    [ -L "$T/data/themes" ] && rm "$T/data/themes"
+    mkdir -p "$T/data/themes"
+    for th in "$REPO"/themes/*; do ln -sfn "$th" "$T/data/themes/"; done
     ln -sfn "$HOME/.local/share/icons" "$T/data/icons"
-    BROWSER_ENV="${BROWSER_ENV:-} GTK_THEME=Breeze-BraveVTabs:dark XDG_DATA_HOME=$T/data"
+    BROWSER_ENV="${BROWSER_ENV:-} GTK_THEME=Breeze-Brave:dark XDG_DATA_HOME=$T/data"
   fi
   case ${2:-brave} in
     brave)  BIN=/opt/brave-origin-bin/brave ;;

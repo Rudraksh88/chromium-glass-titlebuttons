@@ -4,8 +4,8 @@
 #   adds:  ~/.config/gtk-3.0/glass-titlebuttons.css
 #          ~/.config/gtk-3.0/glass-titlebuttons/   (art.css, glyph SVGs, build.py, inject.sh)
 #          ~/.config/systemd/user/glass-titlebuttons.{path,service}
-#          ~/.local/share/themes/Breeze-BraveVTabs/, ~/.local/bin/brave-origin
-#            (Brave Origin only; centres the buttons on its vertical tabs)
+#          ~/.local/share/themes/Breeze-Brave/, ~/.local/bin/brave-origin
+#            (Brave Origin only: theme colours, menus, font, vertical-tabs nudge)
 #   edits: ~/.config/gtk-3.0/window_decorations.css (one @import line on top;
 #          kded regenerates this file anyway)
 # Undo with ./uninstall.sh.
@@ -33,11 +33,11 @@ if [ -x /usr/bin/brave-origin ]; then
     if [ ! -e "$B" ] || grep -q chromium-glass-titlebuttons "$B"; then
         T="${XDG_DATA_HOME:-$HOME/.local/share}/themes"
         mkdir -p "$T" "$HOME/.local/bin"
-        rm -rf "$T/Breeze-BraveVTabs"
-        cp -r "$REPO/themes/Breeze-BraveVTabs" "$T/"
+        rm -rf "$T/Breeze-Brave" "$T/Breeze-BraveVTabs"   # old name
+        cp -r "$REPO/themes/Breeze-Brave" "$T/"
         cp "$REPO/bin/brave-origin" "$B"
         chmod +x "$B"
-        echo "Brave launcher: $B (GTK_THEME=Breeze-BraveVTabs:dark)"
+        echo "Brave launcher: $B (GTK_THEME=Breeze-Brave:dark)"
     else
         echo "Skipped Brave launcher: $B exists and isn't ours."
     fi

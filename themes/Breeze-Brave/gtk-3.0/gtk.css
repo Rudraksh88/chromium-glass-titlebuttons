@@ -1,0 +1,4 @@
+/* Breeze, plus Brave's own styling (brave.css). bin/brave-origin runs Brave
+   with GTK_THEME=Breeze-Brave:dark. */
+@import url("file:///usr/share/themes/Breeze/gtk-3.0/gtk.css");
+@import url("brave.css");

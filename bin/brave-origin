@@ -1,11 +1,13 @@
 #!/bin/sh
-# chromium-glass-titlebuttons: Brave Origin with the Breeze-BraveVTabs GTK
-# theme, which centres the glass title buttons on Brave's vertical-tabs
-# toolbar. Shadows /usr/bin/brave-origin through ~/.local/bin in PATH, so the
-# stock desktop entry (Exec=brave-origin) picks it up.
+# chromium-glass-titlebuttons: Brave Origin with the Breeze-Brave GTK theme
+# (themes/Breeze-Brave/gtk-3.0/brave.css): the theme's icon colours, KDE's
+# font weight and Kvantum-style menus, and the 2px nudge that centres the
+# glass title buttons on Brave's vertical-tabs toolbar. Shadows
+# /usr/bin/brave-origin through ~/.local/bin in PATH, so the stock desktop
+# entry (Exec=brave-origin) picks it up.
 #
 # GTK_THEME pins the dark variant and is inherited by apps Brave starts;
-# the theme is plain Breeze for everything but Chromium's frame.
-# With horizontal tabs Brave is already centred: remove this wrapper.
-export GTK_THEME=Breeze-BraveVTabs:dark
+# for them the theme is plain Breeze (brave.css only matches Chromium's
+# style nodes, bar the UI font weight).
+export GTK_THEME=Breeze-Brave:dark
 exec /usr/bin/brave-origin "$@"

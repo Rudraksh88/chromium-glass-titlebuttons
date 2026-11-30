@@ -25,7 +25,31 @@ macOS glass traffic lights for Chromium browsers (Brave, Chrome) on KDE when the
 - **GTK 3.24's radial gradients misplace stops.** `gtkcssimageradial.c` puts each explicit stop at the previous stop's position plus its own (`step = pos / (i - last)`; the linear code has `(pos - offset)`), so the glass rims vanished. `build.py` emits offsets that GTK accumulates back to the intended ones (`p0 = w0`, `pk = wk - p(k-1)`). If a GTK3 release ever fixes that line, the rims will come out wrong; rebuild without `gtk3_radial_offsets`.
 - **The gap after the group comes from button width, not margin.** Chromium turns the last button's `margin-right` into exclusion padding, but the tab strip and Helium's toolbar raise that padding to their own minimum, so a small margin does nothing. Every layout does start after the union of the button bounds. So the minimize button gets a transparent `padding-right`. Its backgrounds sit in the 16px content box, and its right corners get 12px horizontal radii, so that after the 4px padding the clip is still a circle.
 
-- **Brave with vertical tabs gets a GTK theme of its own.** Chromium centres the buttons in the top area that the browser hands it. Brave's vertical-tabs toolbar sits 2px below that centre, in both window states. Chrome and Brave with horizontal tabs are centred already, and GTK3 CSS can't tell browsers apart. `GTK_THEME` is the only per-process CSS knob, so `bin/brave-origin` (installed into `~/.local/bin`, which comes first in Plasma's `PATH`, so the stock `Exec=brave-origin` desktop entry picks it up) runs Brave with `themes/Breeze-BraveVTabs`. That theme is Breeze plus `padding-top: 4px` on Chromium's `headerbar.header-bar` node; real GtkHeaderBars only carry `.titlebar`. A theme loads below the 801 file that sets the buttons' margins, but nothing above it sets headerbar padding, and Chromium adds that padding to the space above the buttons before centring. Side effects: `GTK_THEME` pins the dark variant and is inherited by apps Brave starts (the theme is plain Breeze for those, with GTK4 included). If you switch Brave to horizontal tabs, delete `~/.local/bin/brave-origin`.
+- **Brave with vertical tabs gets a GTK theme of its own.** Chromium centres the buttons in the top area that the browser hands it. Brave's vertical-tabs toolbar sits 2px below that centre, in both window states. Chrome and Brave with horizontal tabs are centred already, and GTK3 CSS can't tell browsers apart. `GTK_THEME` is the only per-process CSS knob, so `bin/brave-origin` (installed into `~/.local/bin`, which comes first in Plasma's `PATH`, so the stock `Exec=brave-origin` desktop entry picks it up) runs Brave with `themes/Breeze-Brave`. That theme is Breeze plus `padding-top: 4px` on Chromium's `headerbar.header-bar` node; real GtkHeaderBars only carry `.titlebar`. A theme loads below the 801 file that sets the buttons' margins, but nothing above it sets headerbar padding, and Chromium adds that padding to the space above the buttons before centring. Side effects: `GTK_THEME` pins the dark variant and is inherited by apps Brave starts (the theme is plain Breeze for those, with GTK4 included). If you switch Brave to horizontal tabs, remove that rule from `brave.css`.
+
+## Brave's colours, font and menus (`themes/Breeze-Brave`)
+
+The same Brave-only theme (`gtk-3.0/brave.css`, imported by both variants) carries the GitHub Dark High Contrast (Mod) Chrome theme's colours and the KDE look. A Chrome Web Store theme would replace GTK mode, and with it the glass buttons. Chromium reads its colours from GTK style contexts rooted at a bare `window.background` node (`ui/gtk/gtk_color_mixers.cc`), so every rule goes through it. Real GTK3 windows carry `.csd` or `.popup`, and their menus sit in a `.popup` window.
+
+What Brave takes from GTK, found with a probe theme (a loud colour per node):
+
+| Surface | GTK node | Set to |
+|---|---|---|
+| Toolbar icons and text | `label` colour | `#f0f3f6` (theme `toolbar_button_icon`) |
+| Accent: omnibox focus ring, selections | `treeview.view.cell:selected:focus` background | `#5b67e8` (the theme's ring) |
+| UI font | a bare `label`'s Pango font | weight 600 (KDE: GitLab Sans SemiBold 580; GTK3 only takes multiples of 100) |
+| Menu background | `menu` background | Kvantum Rancho `#222222`, 86% opaque |
+| Menu text, shortcuts, disabled | `menu menuitem label` / `accelerator` / `:disabled label` | 80%, 30%, 48% white (measured on native menus) |
+| Menu highlight | `menu menuitem:hover`, painted by GTK | 10% white, 5px corners, inset 7px / 11px |
+| Menu separators | `menu separator.horizontal`, painted by GTK | 19% white, inset 17px a side |
+
+Breeze outlines a hovered menu item with a 1px decoration-focus border (`#686b6f`). Chromium paints the item through GTK (`NativeThemeGtk::PaintMenuItemBackground`), border and all, so `brave.css` drops it. GTK's margins don't apply there; transparent side borders with `background-clip: padding-box` do the inset.
+
+The menu is translucent like Rancho's. Better Blur DX force-blurs Brave's popups (they're not in its `WindowClasses` and `BlurNonMatching` is on), with the alpha mask following Chromium's rounded bubble. Rancho is only 38% opaque, but web pages are often white, so `brave.css` keeps 86%; tune it there.
+
+Out of reach from GTK:
+- **Toolbar, frame and omnibox backgrounds.** Brave sets them itself (`brave_color_mixer.cc`). With Darker on (`brave.darker_mode`, Settings → Appearance), they're near-black (toolbar `#101010`, omnibox `#000`). Darker also forces the toolbar icons to Brave's grey (`Neutral50`) in a post-processing mixer, overriding the `label` colour. With Darker off, the icons take `#f0f3f6`, but the toolbar is `#181818` and the omnibox `#202124`.
+- **Menu geometry.** Brave sets an 8px corner radius and its own item padding and row height (`chromium_src/ui/views/controls/menu/menu_config.cc`). Kvantum's 15px radius and 27px rows can't be matched.
 
 Chromium renders one image per state and crossfades idle to hover over about 150ms. It knows nothing about the button group, so a glyph shows on the hovered button only, not on all three like in the decoration. The CSS is GTK3 only; Brave and Chrome use GTK3 unless started with `--gtk-version=4`.
 
@@ -39,7 +63,8 @@ gtk-3.0/glass-titlebuttons/           -> ~/.config/gtk-3.0/glass-titlebuttons/
     build.py                          regenerates art.css and the glyphs
     inject.sh                         adds/removes the @import
 systemd/glass-titlebuttons.{path,service}  -> ~/.config/systemd/user/
-themes/Breeze-BraveVTabs/             -> ~/.local/share/themes/   (Brave only)
+themes/Breeze-Brave/                  -> ~/.local/share/themes/   (Brave only)
+    gtk-3.0/brave.css                 colours, font, menus, vertical-tabs nudge
 bin/brave-origin                      -> ~/.local/bin/            (Brave only)
 test/                                 Xvfb harness, nested Wayland, GTK3 renderer
 docs/                                 screenshots
@@ -71,7 +96,9 @@ Nothing here touches the live session. Everything runs on Xvfb `:99`, with copie
 ```sh
 test/harness.sh sheet out.png       # all 36 states via GTK3 at 2x, as Brave/Chrome draw them
 test/harness.sh sheet out.png 2 1   # same after a 1x pre-warm of the idle buttons (startup)
-test/harness.sh start brave         # Brave on Xvfb, fresh profile, GTK theme, 1.5x
+test/harness.sh start brave         # Brave on Xvfb, fresh profile, GTK theme, 1.5x, dark
+GTK_THEME_NAME=Breeze-Brave PREFS='{...}' test/harness.sh start brave
+                                    # as bin/brave-origin runs it; PREFS e.g. brave.darker_mode
 test/harness.sh start helium        # Helium, vertical-tabs layout
 xdotool mousemove 700 716 click 1   # dismiss Brave Origin's onboarding dialog
 test/states.sh run1                 # idle / hover / press montage
