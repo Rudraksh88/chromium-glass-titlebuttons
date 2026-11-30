@@ -25,7 +25,7 @@ macOS glass traffic lights for Chromium browsers (Brave, Chrome) on KDE when the
 - **GTK 3.24's radial gradients misplace stops.** `gtkcssimageradial.c` puts each explicit stop at the previous stop's position plus its own (`step = pos / (i - last)`; the linear code has `(pos - offset)`), so the glass rims vanished. `build.py` emits offsets that GTK accumulates back to the intended ones (`p0 = w0`, `pk = wk - p(k-1)`). If a GTK3 release ever fixes that line, the rims will come out wrong; rebuild without `gtk3_radial_offsets`.
 - **The gap after the group comes from button width, not margin.** Chromium turns the last button's `margin-right` into exclusion padding, but the tab strip and Helium's toolbar raise that padding to their own minimum, so a small margin does nothing. Every layout does start after the union of the button bounds. So the minimize button gets a transparent `padding-right`. Its backgrounds sit in the 16px content box, and its right corners get 12px horizontal radii, so that after the 4px padding the clip is still a circle.
 
-- **Brave with vertical tabs gets a GTK theme of its own.** Chromium centres the buttons in the top area that the browser hands it. Brave's vertical-tabs toolbar sits 2px below that centre, in both window states. Chrome and Brave with horizontal tabs are centred already, and GTK3 CSS can't tell browsers apart. `GTK_THEME` is the only per-process CSS knob, so `bin/brave-origin` (installed into `~/.local/bin`, which comes first in Plasma's `PATH`, so the stock `Exec=brave-origin` desktop entry picks it up) runs Brave with `themes/Breeze-Brave`. That theme is Breeze plus `padding-top: 4px` on Chromium's `headerbar.header-bar` node; real GtkHeaderBars only carry `.titlebar`. A theme loads below the 801 file that sets the buttons' margins, but nothing above it sets headerbar padding, and Chromium adds that padding to the space above the buttons before centring. Side effects: `GTK_THEME` pins the dark variant and is inherited by apps Brave starts (the theme is plain Breeze for those, with GTK4 included). If you switch Brave to horizontal tabs, remove that rule from `brave.css`.
+- **Brave with vertical tabs gets a GTK theme of its own.** Chromium centres the buttons in the top area that the browser hands it. Brave's vertical-tabs toolbar sits 2px below that centre, in both window states. Chrome and Brave with horizontal tabs are centred already, and GTK3 CSS can't tell browsers apart. `GTK_THEME` is the only per-process CSS knob, so `bin/brave-origin` (installed into `~/.local/bin`, which comes first in Plasma's `PATH`, so the stock `Exec=brave-origin` desktop entry picks it up) runs Brave with `themes/Breeze-Brave`. That theme is Breeze plus `padding-top: 4px` on Chromium's `headerbar.header-bar` node; real GtkHeaderBars only carry `.titlebar`. A theme loads below the 801 file that sets the buttons' margins, but nothing above it sets headerbar padding, and Chromium adds that padding to the space above the buttons before centring. Side effects: `GTK_THEME` pins the dark variant and is inherited by apps Brave starts (the theme is plain Breeze for those, with GTK4 included). Brave's compact mode (`brave.tabs.compact_horizontal_tabs`, in Local State) lifts the toolbar instead, leaving the buttons about 2px low. `bin/brave-origin` reads that flag at launch and uses `themes/Breeze-Brave-Compact`, which reuses `brave.css` but swaps the nudge for `padding-bottom: 4px`; Chromium counts that below the buttons, so it moves them up 2px. Restart Brave after toggling compact mode. If you switch Brave to horizontal tabs, remove the padding rules.
 
 ## Brave's colours, font and menus (`themes/Breeze-Brave`)
 
@@ -67,6 +67,7 @@ gtk-3.0/glass-titlebuttons/           -> ~/.config/gtk-3.0/glass-titlebuttons/
 systemd/glass-titlebuttons.{path,service}  -> ~/.config/systemd/user/
 themes/Breeze-Brave/                  -> ~/.local/share/themes/   (Brave only)
     gtk-3.0/brave.css                 colours, font, menus, vertical-tabs nudge
+themes/Breeze-Brave-Compact/          -> ~/.local/share/themes/   (Brave, compact mode)
 bin/brave-origin                      -> ~/.local/bin/            (Brave only)
 test/                                 Xvfb harness, nested Wayland, GTK3 renderer
 docs/                                 screenshots
@@ -113,6 +114,7 @@ NOGLASS=1 test/harness.sh ...       # KDE's stock buttons, for comparison
 ```sh
 test/wayland.sh up
 VTABS=1 test/wayland.sh run brave     # as bin/brave-origin launches it
+VTABS=1 BRAVE_THEME=Breeze-Brave-Compact test/wayland.sh run brave   # compact mode
 test/wayland.sh shot r1; test/wayland.sh max; test/wayland.sh shot r2
 test/harness.sh stop; test/wayland.sh down
 ```

@@ -1,0 +1,6 @@
+/* Breeze-Brave for Brave's compact toolbar (brave.tabs.compact_horizontal_tabs
+   in Local State); bin/brave-origin picks it at launch. Installed next to
+   Breeze-Brave, whose brave.css this reuses. */
+@import url("file:///usr/share/themes/Breeze/gtk-3.0/gtk-dark.css");
+@import url("../../Breeze-Brave/gtk-3.0/brave.css");
+@import url("compact.css");

@@ -1,0 +1,8 @@
+/* Compact mode lifts Brave's vertical-tabs toolbar: the buttons, centred by
+   Chromium in the same top area, end up ~2px below it instead of ~2px
+   above. Headerbar padding-bottom is counted below the buttons before
+   centring, so 4px moves them up 2 (and brave.css's padding-top goes). */
+window.csd > headerbar.header-bar.titlebar {
+  padding-top: 0;
+  padding-bottom: 4px;
+}

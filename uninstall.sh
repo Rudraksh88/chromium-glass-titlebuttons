@@ -16,6 +16,7 @@ if [ -f "$B" ] && grep -q chromium-glass-titlebuttons "$B"; then
     rm -f "$B"
 fi
 rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/themes/Breeze-Brave" \
+       "${XDG_DATA_HOME:-$HOME/.local/share}/themes/Breeze-Brave-Compact" \
        "${XDG_DATA_HOME:-$HOME/.local/share}/themes/Breeze-BraveVTabs"
 systemctl --user daemon-reload
 echo "Removed. Restart Brave/Chrome to get KDE's buttons back."

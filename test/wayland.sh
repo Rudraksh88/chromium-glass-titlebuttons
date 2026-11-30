@@ -10,7 +10,7 @@
 #        wayland.sh max | restore            (un)maximize the active window
 #        wayland.sh down
 #   BROWSER_ENV="K=V ..."   extra environment for the browser
-#   VTABS=1                 use themes/Breeze-Brave, as bin/brave-origin does
+#   VTABS=1                 use themes/Breeze-Brave (or $BRAVE_THEME), as bin/brave-origin does
 set -u
 T=${GLASS_TEST_DIR:-/tmp/glass-titlebuttons-test}
 REPO=$(cd "$(dirname "$0")/.." && pwd)
@@ -36,6 +36,8 @@ kwin_script() {
 
 case "${1:-}" in
 up)
+  "$0" down >/dev/null 2>&1
+  sleep 1
   mkdir -p "$RUN" "$T/kxdg" "$T/shots"
   chmod 700 "$RUN"
   env -i PATH=/usr/bin HOME="$HOME" XDG_RUNTIME_DIR="$RUN" XDG_CONFIG_HOME="$T/kxdg" \
@@ -57,7 +59,7 @@ run)
     mkdir -p "$T/data/themes"
     for th in "$REPO"/themes/*; do ln -sfn "$th" "$T/data/themes/"; done
     ln -sfn "$HOME/.local/share/icons" "$T/data/icons"
-    BROWSER_ENV="${BROWSER_ENV:-} GTK_THEME=Breeze-Brave:dark XDG_DATA_HOME=$T/data"
+    BROWSER_ENV="${BROWSER_ENV:-} GTK_THEME=${BRAVE_THEME:-Breeze-Brave}:dark XDG_DATA_HOME=$T/data"
   fi
   case ${2:-brave} in
     brave)  BIN=/opt/brave-origin-bin/brave ;;

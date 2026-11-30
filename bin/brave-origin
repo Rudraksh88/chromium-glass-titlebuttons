@@ -15,7 +15,16 @@
 # teal palette. Chromium keeps only the last --disable-features, and
 # /usr/bin/brave-origin puts ~/.config/brave-origin-flags.conf before our
 # arguments, so the last one from that file is merged in rather than lost.
-export GTK_THEME=Breeze-Brave:dark
+#
+# Compact mode (brave.tabs.compact_horizontal_tabs, in Local State) moves
+# the toolbar up, so it gets Breeze-Brave-Compact, which nudges the buttons
+# the other way. Read at launch: restart Brave after toggling it.
+local_state="${XDG_CONFIG_HOME:-$HOME/.config}/BraveSoftware/Brave-Origin/Local State"
+if grep -Eq '"compact_horizontal_tabs":[[:space:]]*true' "$local_state" 2>/dev/null; then
+    export GTK_THEME=Breeze-Brave-Compact:dark
+else
+    export GTK_THEME=Breeze-Brave:dark
+fi
 
 conf="${XDG_CONFIG_HOME:-$HOME/.config}/brave-origin-flags.conf"
 disabled=$(sed -n 's/^[[:space:]]*--disable-features=//p' "$conf" 2>/dev/null | tail -n 1)
