@@ -1,13 +1,22 @@
 #!/bin/sh
-# chromium-glass-titlebuttons: Brave Origin with the Breeze-Brave GTK theme
-# (themes/Breeze-Brave/gtk-3.0/brave.css): the theme's icon colours, KDE's
-# font weight and Kvantum-style menus, and the 2px nudge that centres the
-# glass title buttons on Brave's vertical-tabs toolbar. Shadows
+# chromium-glass-titlebuttons: Brave Origin with the Breeze-Brave GTK
+# theme (themes/Breeze-Brave/gtk-3.0/brave.css): the theme's icon colours,
+# KDE's font weight and Kvantum-style menus, and the 2px nudge that centres
+# the glass title buttons on Brave's vertical-tabs toolbar. Shadows
 # /usr/bin/brave-origin through ~/.local/bin in PATH, so the stock desktop
 # entry (Exec=brave-origin) picks it up.
 #
 # GTK_THEME pins the dark variant and is inherited by apps Brave starts;
 # for them the theme is plain Breeze (brave.css only matches Chromium's
 # style nodes, bar the UI font weight).
+#
+# UsePortalAccentColor is disabled so the accent comes from brave.css: on
+# KDE the portal reports accent-color (1, 1, 1), which Chromium turns into a
+# teal palette. Chromium keeps only the last --disable-features, and
+# /usr/bin/brave-origin puts ~/.config/brave-origin-flags.conf before our
+# arguments, so the last one from that file is merged in rather than lost.
 export GTK_THEME=Breeze-Brave:dark
-exec /usr/bin/brave-origin "$@"
+
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/brave-origin-flags.conf"
+disabled=$(sed -n 's/^[[:space:]]*--disable-features=//p' "$conf" 2>/dev/null | tail -n 1)
+exec /usr/bin/brave-origin "$@" "--disable-features=${disabled:+$disabled,}UsePortalAccentColor"

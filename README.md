@@ -36,12 +36,14 @@ What Brave takes from GTK, found with a probe theme (a loud colour per node):
 | Surface | GTK node | Set to |
 |---|---|---|
 | Toolbar icons and text | `label` colour | `#f0f3f6` (theme `toolbar_button_icon`) |
-| Accent: omnibox focus ring, selections | `treeview.view.cell:selected:focus` background | `#5b67e8` (the theme's ring) |
+| Accent: omnibox focus ring, buttons, selections | `treeview.view.cell:selected:focus` background | `#0069a8` |
 | UI font | a bare `label`'s Pango font | weight 600 (KDE: GitLab Sans SemiBold 580; GTK3 only takes multiples of 100) |
 | Menu background | `menu` background | Kvantum Rancho `#222222`, 86% opaque |
 | Menu text, shortcuts, disabled | `menu menuitem label` / `accelerator` / `:disabled label` | 80%, 30%, 48% white (measured on native menus) |
 | Menu highlight | `menu menuitem:hover`, painted by GTK | 10% white, 5px corners, inset 7px / 11px |
 | Menu separators | `menu separator.horizontal`, painted by GTK | 19% white, inset 17px a side |
+
+On Wayland, Chromium takes the accent from xdg-desktop-portal instead (`org.freedesktop.appearance accent-color`, feature `UsePortalAccentColor`). KDE's portal reports `(1, 1, 1)`, and Material's palette builder turns that white seed into teal. `bin/brave-origin` disables the feature. Chromium keeps only the last `--disable-features`, and `/usr/bin/brave-origin` puts `~/.config/brave-origin-flags.conf` ahead of our arguments, so the wrapper merges that file's last `--disable-features` list into its own.
 
 Breeze outlines a hovered menu item with a 1px decoration-focus border (`#686b6f`). Chromium paints the item through GTK (`NativeThemeGtk::PaintMenuItemBackground`), border and all, so `brave.css` drops it. GTK's margins don't apply there; transparent side borders with `background-clip: padding-box` do the inset.
 
