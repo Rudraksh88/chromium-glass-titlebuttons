@@ -37,6 +37,7 @@ What Brave takes from GTK, found with a probe theme (a loud colour per node):
 |---|---|---|
 | Toolbar icons and text | `label` colour | `#f0f3f6` (theme `toolbar_button_icon`) |
 | Accent: omnibox focus ring, buttons, selections | `treeview.view.cell:selected:focus` background | `#0069a8` |
+| Text selection: text fields and web pages | `textview.view text selection` (focused / `:backdrop`) | `#0069a8` / `#1d4b68`, white text; Blink paints page selections at ~75% opacity |
 | UI font | a bare `label`'s Pango font | weight 600 (KDE: GitLab Sans SemiBold 580; GTK3 only takes multiples of 100) |
 | Menu background | `menu` background | Kvantum Rancho `#222222`, 86% opaque |
 | Menu text, shortcuts, disabled | `menu menuitem label` / `accelerator` / `:disabled label` | 80%, 30%, 48% white (measured on native menus) |

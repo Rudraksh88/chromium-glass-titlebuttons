@@ -43,6 +43,23 @@ window.background > treeview.view > treeview.view.cell:selected:focus {
 }
 
 
+/* Text selection: Brave's own text fields (omnibox etc.) and, through its
+   renderer preferences, web pages. Breeze fills it from KDE's Selection
+   background (#505254), barely visible on the black toolbar. Chromium reads
+   the focused state for the active colours and :backdrop for an unfocused
+   window; the plain rule covers any other state combination. */
+window.background > textview.view > text > selection,
+window.background > textview.view:focus > text:focus > selection:focus {
+  background-color: #0069a8;
+  color: #ffffff;
+}
+
+window.background > textview.view:backdrop > text:backdrop > selection:backdrop {
+  background-color: #1d4b68;
+  color: #ffffff;
+}
+
+
 /* ---- context menus: the Kvantum "Rancho" menu -------------------------- */
 
 /* Translucent like Rancho's #22222261; Better Blur DX frosts Brave's popups
